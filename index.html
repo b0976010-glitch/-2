@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>بوابة الصيدلي - الرقابة الصحية</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;900&display=swap');
+        body { font-family: 'Tajawal', sans-serif; background-color: #f8fafc; }
+        .scanning-line {
+            height: 2px;
+            background: #ef4444;
+            position: absolute;
+            width: 100%;
+            animation: scan 2s linear infinite;
+            z-index: 10;
+        }
+        @keyframes scan { 0% { top: 0%; } 100% { top: 100%; } }
+        .otp-input:focus { border-color: #2563eb; box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.1); }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        const Icon = ({ name, size = 24, className = "", color = "currentColor" }) => {
+            const iconRef = useRef(null);
+            useEffect(() => {
+                if (window.lucide && name) {
+                    const iconName = name.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
+                    const iconElement = document.createElement('i');
+                    iconElement.setAttribute('data-lucide', iconName);
+                    iconElement.style.width = `${size}px`;
+                    iconElement.style.height = `${size}px`;
+                    iconElement.className = className;
+                    if (iconRef.current) {
+                        iconRef.current.innerHTML = '';
+                        iconRef.current.appendChild(iconElement);
+                        window.lucide.createIcons({ attrs: { stroke: color, 'stroke-width': 2 } });
+                    }
+                }
+            }, [name, size, className, color]);
+            return <span ref={iconRef} className="inline-flex items-center justify-center" />;
+        };
+
+        function App() {
+            const [view, setView] = useState('login');
+            const [activeTab, setActiveTab] = useState('queue');
+            const [scanning, setScanning] = useState(false);
+            const [currentPrescription, setCurrentPrescription] = useState(null);
+            const [otpStep, setOtpStep] = useState(false);
+            const [otpValue, setOtpValue] = useState(['', '', '', '']);
+            const [dispenseHistory, setDispenseHistory] = useState([
+                { id: 'TX-9082', patient: 'محمد علي كريم', drug: 'أوجمنتين 1 جم', date: 'منذ 10 دقائق', status: 'نجاح' },
+                { id: 'TX-9081', patient: 'ليلى يوسف', drug: 'ميتفورمين 500 ملجم', date: 'منذ ساعة', status: 'نجاح' }
+            ]);
+
+            // بيانات وهمية لروشتة تم مسحها
+            const mockPrescription = {
+                id: 'RX-7742B9',
+                patientName: 'أحمد محمد علي',
+                patientId: '28501011234567',
+                phone: '******012',
+                status: 'valid',
+                remainingRefills: 2,
+                nextRefillDate: '2026-01-20', // تاريخ اليوم لغرض التجربة
+                medicines: [
+                    { name: 'كونكور 5 ملجم', dose: 'قرص يومياً', qty: '30 قرص' },
+                    { name: 'بانادول اكسترا', dose: 'عند اللزوم', qty: '20 قرص' }
+                ]
+            };
+
+            const handleLogin = () => setView('dashboard');
+
+            const startScan = () => {
+                setScanning(true);
+                setTimeout(() => {
+                    setScanning(false);
+                    setCurrentPrescription(mockPrescription);
+                }, 1500);
+            };
+
+            const sendOTP = () => {
+                setOtpStep(true);
+            };
+
+            const confirmDispense = () => {
+                if (otpValue.join('') === '1234') { // كود افتراضي
+                    const newEntry = {
+                        id: 'TX-' + Math.floor(Math.random() * 9000 + 1000),
+                        patient: currentPrescription.patientName,
+                        drug: currentPrescription.medicines[0].name,
+                        date: 'الآن',
+                        status: 'نجاح'
+                    };
+                    setDispenseHistory([newEntry, ...dispenseHistory]);
+                    alert('تم تسجيل صرف الدواء بنجاح وتحديث رصيد المريض');
+                    setCurrentPrescription(null);
+                    setOtpStep(false);
+                    setOtpValue(['', '', '', '']);
+                } else {
+                    alert('رمز التحقق غير صحيح');
+                }
+            };
+
+            if (view === 'login') return (
+                <div className="min-h-screen flex items-center justify-center p-4 bg-blue-900">
+                    <div className="w-full max-w-md bg-white rounded-[32px] p-8 space-y-8 shadow-2xl">
+                        <div className="text-center">
+                            <div className="bg-green-100 w-20 h-20 rounded-3xl flex items-center justify-center mx-auto mb-4">
+                                <Icon name="BriefcaseMedical" size={40} color="#16a34a" />
+                            </div>
+                            <h1 className="text-2xl font-bold text-slate-800">بوابة الصيدلي</h1>
+                            <p className="text-slate-500 text-sm mt-1">نظام صرف الأدوية الموحد</p>
+                        </div>
+                        <div className="space-y-4">
+                            <input type="text" placeholder="كود الصيدلية / الترخيص" className="w-full p-4 bg-slate-50 border border-slate-200 rounded-2xl outline-none" />
+                            <input type="password" placeholder="كلمة المرور" className="w-full p-4 bg-slate-50 border border-slate-200 rounded-2xl outline-none" />
+                            <button onClick={handleLogin} className="w-full bg-green-600 text-white py-4 rounded-2xl font-bold shadow-lg hover:bg-green-700 transition-all">دخول المنظومة</button>
+                        </div>
+                    </div>
+                </div>
+            );
+
+            return (
+                <div className="min-h-screen pb-20">
+                    {/* هيدر الصيدلي */}
+                    <header className="bg-white border-b border-slate-200 p-4 sticky top-0 z-30">
+                        <div className="max-w-4xl mx-auto flex justify-between items-center">
+                            <div className="flex items-center gap-3">
+                                <div className="w-10 h-10 bg-green-600 rounded-xl flex items-center justify-center">
+                                    <Icon name="Plus" size={24} color="white" />
+                                </div>
+                                <div>
+                                    <h2 className="font-bold text-slate-800">صيدلية التأمين - منفذ 1</h2>
+                                    <p className="text-[10px] text-green-600 font-bold">متصل بالنظام المركزي</p>
+                                </div>
+                            </div>
+                            <button onClick={() => setView('login')} className="p-2 text-slate-400"><Icon name="LogOut" size={20} /></button>
+                        </div>
+                    </header>
+
+                    <main className="max-w-4xl mx-auto p-4 space-y-6">
+                        {/* شريط الأرقام الحالية */}
+                        <div className="grid grid-cols-2 gap-4">
+                            <div className="bg-white p-4 rounded-2xl shadow-sm border border-slate-100 flex items-center justify-between">
+                                <div><p className="text-[10px] text-slate-400">آخر رقم مصروف</p><h4 className="text-2xl font-black text-slate-800"># 41</h4></div>
+                                <Icon name="CheckCircle" size={32} color="#16a34a" />
+                            </div>
+                            <div className="bg-blue-600 p-4 rounded-2xl shadow-sm flex items-center justify-between text-white">
+                                <div><p className="text-[10px] opacity-80">الرقم التالي في الانتظار</p><h4 className="text-2xl font-black"># 42</h4></div>
+                                <Icon name="Users" size={32} color="white" />
+                            </div>
+                        </div>
+
+                        {!currentPrescription ? (
+                            <div className="space-y-6">
+                                {/* زر المسح الضوئي */}
+                                <div onClick={startScan} className="bg-white rounded-[32px] border-2 border-dashed border-slate-300 p-12 flex flex-col items-center justify-center cursor-pointer hover:border-blue-500 hover:bg-blue-50 transition-all relative overflow-hidden">
+                                    {scanning && <div className="scanning-line"></div>}
+                                    <div className="bg-slate-100 p-6 rounded-full mb-4">
+                                        <Icon name="QrCode" size={60} color={scanning ? "#2563eb" : "#94a3b8"} />
+                                    </div>
+                                    <h3 className="text-lg font-bold text-slate-700">{scanning ? 'جاري قراءة الروشتة...' : 'امسح QR الروشتة أو التذكرة'}</h3>
+                                    <p className="text-xs text-slate-400 mt-2 text-center">وجه الكاميرا نحو رمز الاستجابة السريع الموجود على تطبيق المريض أو الروشتة المطبوعة</p>
+                                </div>
+
+                                {/* سجل العمليات */}
+                                <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+                                    <div className="p-4 border-b border-slate-50 flex justify-between items-center">
+                                        <h3 className="font-bold text-slate-800">سجل عمليات الصرف اليوم</h3>
+                                        <Icon name="History" size={18} color="#94a3b8" />
+                                    </div>
+                                    <div className="divide-y divide-slate-50">
+                                        {dispenseHistory.map((item, idx) => (
+                                            <div key={idx} className="p-4 flex justify-between items-center hover:bg-slate-50">
+                                                <div className="flex gap-3">
+                                                    <div className="w-10 h-10 bg-slate-100 rounded-lg flex items-center justify-center text-slate-500 text-xs font-bold">TX</div>
+                                                    <div>
+                                                        <p className="text-sm font-bold text-slate-800">{item.patient}</p>
+                                                        <p className="text-[10px] text-slate-400">{item.drug} • {item.id}</p>
+                                                    </div>
+                                                </div>
+                                                <div className="text-left">
+                                                    <p className="text-[10px] text-slate-400">{item.date}</p>
+                                                    <span className="text-[10px] text-green-600 font-bold">مكتمل</span>
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            </div>
+                        ) : (
+                            /* واجهة تفاصيل الروشتة والتحقق */
+                            <div className="space-y-4 animate-in fade-in slide-in-from-bottom-4 duration-500">
+                                <div className="bg-white rounded-3xl shadow-xl overflow-hidden border border-blue-100">
+                                    <div className="bg-slate-800 p-6 text-white flex justify-between items-center">
+                                        <div>
+                                            <h3 className="font-bold text-lg">تحقق من الروشتة</h3>
+                                            <p className="text-[10px] text-blue-400">{currentPrescription.id} • {currentPrescription.patientName}</p>
+                                        </div>
+                                        <button onClick={() => setCurrentPrescription(null)} className="text-slate-400 hover:text-white"><Icon name="X" size={24} /></button>
+                                    </div>
+
+                                    <div className="p-6 space-y-6">
+                                        {/* نظام الرقابة التلقائي */}
+                                        <div className="grid grid-cols-2 gap-3">
+                                            <div className="bg-green-50 border border-green-100 p-3 rounded-xl flex items-center gap-2">
+                                                <Icon name="CheckCircle2" size={18} color="#16a34a" />
+                                                <span className="text-xs font-bold text-green-700">الصرف مسموح اليوم</span>
+                                            </div>
+                                            <div className="bg-blue-50 border border-blue-100 p-3 rounded-xl flex items-center gap-2">
+                                                <Icon name="RotateCw" size={18} color="#2563eb" />
+                                                <span className="text-xs font-bold text-blue-700">متبقي {currentPrescription.remainingRefills} تكرارات</span>
+                                            </div>
+                                        </div>
+
+                                        <div className="space-y-3">
+                                            <h4 className="font-bold text-slate-800 flex items-center gap-2"><Icon name="Pill" size={16} color="#1e293b" /> الأدوية المطلوب صرفها:</h4>
+                                            {currentPrescription.medicines.map((m, i) => (
+                                                <div key={i} className="flex justify-between items-center p-3 bg-slate-50 rounded-xl">
+                                                    <div>
+                                                        <p className="text-sm font-bold text-slate-800">{m.name}</p>
+                                                        <p className="text-[10px] text-slate-500">{m.dose}</p>
+                                                    </div>
+                                                    <span className="bg-white px-3 py-1 rounded-lg text-xs font-black border border-slate-200">{m.qty}</span>
+                                                </div>
+                                            ))}
+                                        </div>
+
+                                        {/* خطوة التحقق بـ OTP */}
+                                        {!otpStep ? (
+                                            <div className="pt-4">
+                                                <div className="bg-yellow-50 border border-yellow-200 p-4 rounded-2xl mb-4 text-xs text-yellow-800 leading-relaxed">
+                                                    <b>تنبيه أمان:</b> يتطلب الصرف إرسال رمز تحقق مؤقت لهاتف المريض المسجل ({currentPrescription.phone}) لمنع الصرف ببيانات مفقودة أو مسروقة.
+                                                </div>
+                                                <button onClick={sendOTP} className="w-full bg-blue-600 text-white py-4 rounded-2xl font-bold shadow-lg flex items-center justify-center gap-2">
+                                                    <Icon name="MessageSquare" size={20} color="white" /> إرسال رمز التحقق للمريض
+                                                </button>
+                                            </div>
+                                        ) : (
+                                            <div className="pt-4 space-y-6 border-t border-slate-100">
+                                                <div className="text-center space-y-2">
+                                                    <h4 className="font-bold text-slate-800">أدخل رمز التحقق (OTP)</h4>
+                                                    <p className="text-xs text-slate-500">الرمز مكون من 4 أرقام مرسل للمريض الآن</p>
+                                                </div>
+                                                <div className="flex justify-center gap-4" dir="ltr">
+                                                    {otpValue.map((v, i) => (
+                                                        <input 
+                                                            key={i}
+                                                            type="text"
+                                                            maxLength="1"
+                                                            value={v}
+                                                            onChange={(e) => {
+                                                                const newOtp = [...otpValue];
+                                                                newOtp[i] = e.target.value;
+                                                                setOtpValue(newOtp);
+                                                                if (e.target.value && i < 3) e.target.nextSibling.focus();
+                                                            }}
+                                                            className="w-14 h-14 text-center text-2xl font-black bg-slate-50 border border-slate-200 rounded-xl otp-input"
+                                                        />
+                                                    ))}
+                                                </div>
+                                                <div className="flex gap-3">
+                                                    <button onClick={confirmDispense} className="flex-2 bg-green-600 text-white py-4 rounded-2xl font-bold shadow-lg flex-1">تأكيد الصرف النهائي</button>
+                                                    <button onClick={() => setOtpStep(false)} className="px-6 bg-slate-100 text-slate-400 py-4 rounded-2xl font-bold"><Icon name="RefreshCw" size={20} /></button>
+                                                </div>
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
+                                <p className="text-[10px] text-center text-slate-400">جميع عمليات الصرف مراقبة وتسجل برقم هوية الصيدلي وتوقيت الخادم</p>
+                            </div>
+                        )}
+                    </main>
+
+                    {/* ناف بار سفلي بسيط */}
+                    <nav className="fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 p-4 flex justify-around items-center">
+                        <button onClick={() => setActiveTab('queue')} className={`flex flex-col items-center gap-1 ${activeTab === 'queue' ? 'text-green-600' : 'text-slate-400'}`}>
+                            <Icon name="ListOrdered" size={20} />
+                            <span className="text-[10px] font-bold">طابور الصرف</span>
+                        </button>
+                        <button onClick={() => setActiveTab('history')} className={`flex flex-col items-center gap-1 ${activeTab === 'history' ? 'text-green-600' : 'text-slate-400'}`}>
+                            <Icon name="ClipboardCheck" size={20} />
+                            <span className="text-[10px] font-bold">عمليات اليوم</span>
+                        </button>
+                    </nav>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
